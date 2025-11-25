@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>sonic0 POW CLI</title>
+<style>
+body{margin:0;font-family:"Courier New",monospace;background:#0a0a0a;color:#eee;}
+.wrap{max-width:960px;margin:30px auto;padding:20px;background:#0d0d0d;border:1px solid #222;border-radius:6px;position:relative;overflow:hidden;}
+.scan{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;}
+.scan:before{content:"";position:absolute;left:-50%;top:0;width:200%;height:100%;background:linear-gradient(90deg,transparent 45%,rgba(255,255,255,.03) 50%,transparent 55%);transform:skewX(-18deg);animation:scan 6s linear infinite;}
+@keyframes scan{0%{transform:translateX(-100%) skewX(-18deg);}100%{transform:translateX(100%) skewX(-18deg);}}
+#terminal{white-space:pre-wrap;min-height:320px;padding:15px;border:1px solid #555;border-radius:4px;background:#010101;overflow-y:auto;max-height:400px;}
+button, span{cursor:pointer;color:#eee;text-decoration:underline;margin:2px;}
+.controls{margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;}
+.btn{padding:8px 14px;background:#111;border:1px solid #333;border-radius:6px;color:#eee;cursor:pointer;font-family:inherit;}
+#social{margin-top:12px;display:flex;gap:12px;}
+#social a{padding:8px 14px;background:#111;border:1px solid #333;border-radius:6px;color:#eee;text-decoration:none;font-size:15px;}
+.info-box{margin-top:12px;background:#111;padding:10px;border-radius:6px;border:1px solid #222;font-family:monospace;}
+#stats{margin-bottom:10px;font-size:16px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="scan"></div>
+  <h1>sonic0 POW</h1>
+  <div id="stats">
+    Current Power: 0 Sonic0/min | Mined: 0 Sonic0
+  </div>
+  <div id="terminal"></div>
+  <div class="controls">
+    <button class="btn" onclick="bindWallet()">Bind Wallet</button>
+    <button class="btn" onclick="inputInvite()">Enter Invite Code</button>
+    <button class="btn" onclick="viewTeam()">View Team</button>
+    <button class="btn" onclick="generateInviteLink()">Generate Invite Link</button>
+  </div>
+  <div id="social">
+    <a href=" " target="_blank">X</a >
+    <a href="https://t.me/HUBA886" target="_blank">TG</a >
+    <a href="https://zora.co/@sonic1" target="_blank">Zora</a >
+  </div>
+  <div class="info-box">
+    <div>Token (Sonic1) Contract:</div>
+    <div style="word-break:break-all;">0x0ad828c8a5984409acc6b52deaa2445e0b5cceaf</div>
+    <div style="margin-top:6px;">Phase 4: 可以按比例将挖出的 $sonic0 转换为 $sonic1</div>
+  </div>
+</div>
+
+<script>
+// 用户数据
+let urlParams = new URLSearchParams(window.location.search);
+let ref = urlParams.get('ref') || '';
+let data = JSON.parse(localStorage.getItem('sonic0User')) || {};
+let username = data.username || prompt("Enter your custom name:","Player") + ".sonic1";
+let wallet = data.wallet || '';
+let basePower = 10;
+let bonusPower = data.bonusPower || 0;
+let minedPoints = data.minedPoints || 0;
+let displayedMined = minedPoints;
+let inviteCount = data.inviteCount || 0;
+let teamMembers = data.teamMembers || [username];
+let acceptedInvites = data.acceptedInvites || [];
+let miningActive = false;
+
+// 保存
+function saveData(){
+  localStorage.setItem('sonic0User', JSON.stringify({
+    username,wallet,basePower,bonusPower,minedPoints,inviteCount,teamMembers,acceptedInvites
+  }));
+}
+
+// 更新终端
+let terminalLines = [];
+function updateTerminal(){
+  // 终端显示
+  let lines = [
+    `sonic0 POW - ${username}`,
+    ``,
+    `Invited Friends: ${inviteCount}  (每邀请好友 +5 Sonic0/min)`,
+    ``,
+    `Team Members:`,
+    teamMembers.join('\n'),
+    ``,
+    `Commands:`,
+    `[1] Bind Wallet`,
+    `[2] Enter Invite Code`,
+    `[3] View Team`,
+    `[4] Generate Invite Link`,
+    ``,
+    `Mining: ${miningActive?'Active':'Paused'}`
+  ];
+  terminalLines = lines;
+  renderTerminal();
+}
+
+// 渲染终端 + stats
+function renderTerminal(){
+  displayedMined += (minedPoints - displayedMined)/10;
+  document.getElementById("terminal").innerText = terminalLines.join('\n');
+  document.getElementById("stats").innerText =
+    `Current Power: ${basePower + bonusPower} Sonic0/min | Mined: ${Math.floor(displayedMined)} Sonic0`;
+}
+
+// 挖矿
+setInterval(()=>{
+  if(miningActive){
+    minedPoints += (basePower + bonusPower)/60;
+    updateTerminal();
+    saveData();
+  }
+},1000);
+
+// 绑定钱包
+function bindWallet(){
+  let w = prompt("Enter Wallet Address:","");
+  if(!w) return;
+  wallet = w.trim();
+  miningActive = true;
+  updateTerminal();
+  saveData();
+  alert("Wallet bound! Mining started.");
+}
+
+// 输入邀请码
+function inputInvite(){
+  if(!wallet){ alert("Bind wallet first!"); return; }
+  let code = prompt("Enter inviter code (last 6 digits of wallet)","");
+  if(!code) return;
+  code = code.trim().toLowerCase();
+  if(acceptedInvites.find(inv=>inv.inviterCode===code)){
+    alert("Invite code already used.");
+    return;
+  }
+  acceptedInvites.push({inviterCode:code,timestamp:Date.now()});
+  bonusPower = acceptedInvites.length*5;
+  inviteCount = acceptedInvites.length;
+  teamMembers.push(`Friend_${code}`);
+  alert("Valid invite! Bonus +5 Sonic0/min");
+  saveData();
+  updateTerminal();
+}
+
+// 查看团队
+function viewTeam(){
+  alert("Team Members:\n"+teamMembers.join('\n'));
+}
+
+// 生成邀请链接
+function generateInviteLink(){
+  if(!wallet){ alert("Bind wallet first!"); return; }
+  let link = window.location.href.split('?')[0]+'?ref='+encodeURIComponent(wallet);
+  navigator.clipboard.writeText(link).then(()=>{alert("Invite link copied:\n"+link);});
+}
+
+// URL ref 自动邀请
+if(ref){
+  let code = ref.slice(-6).toLowerCase();
+  if(!acceptedInvites.find(inv=>inv.inviterCode===code)){
+    acceptedInvites.push({inviterCode:code,timestamp:Date.now()});
+    bonusPower = acceptedInvites.length*5;
+    inviteCount = acceptedInvites.length;
+    teamMembers.push(`Friend_from_${code}`);
+    alert(`You were invited! Bonus +5 Sonic0/min`);
+  }
+}
+
+// 键盘快捷
+document.addEventListener('keydown',e=>{
+  if(e.key==='1') bindWallet();
+  if(e.key==='2') inputInvite();
+  if(e.key==='3') viewTeam();
+  if(e.key==='4') generateInviteLink();
+});
+
+// 动态刷新
+setInterval(renderTerminal,200);
+
+updateTerminal();
+saveData();
+</script>
+</body>
+</html>
